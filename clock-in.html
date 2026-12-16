@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Цаг бүртгэл</title>
+<style>
+:root{--bg:#0a0f1e;--card:#121a30;--line:#25304f;--tx:#e9edf9;--mut:#8f9bb8;--ac:#4f8cff;--in:#2fbf71;--out:#f0a23b;--bad:#ef5350}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 2px}
+.sub{color:var(--mut);margin:0 0 16px;font-size:14px}
+.cam{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:3/4;border:1px solid var(--line)}
+video,#shot{width:100%;height:100%;object-fit:cover;display:block}
+video{transform:scaleX(-1)}
+#shot{display:none}
+.hud{position:absolute;left:0;right:0;bottom:0;padding:28px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-variant-numeric:tabular-nums;font-size:14px}
+.hud b{display:block;font-size:26px;letter-spacing:.5px}
+.msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mut)}
+.row{display:flex;gap:10px;margin:14px 0}
+input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:12px;font:inherit}
+button{font:inherit;border:0;border-radius:10px;padding:13px 16px;cursor:pointer;color:#fff;background:var(--ac)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+#go{width:100%;font-weight:600;font-size:17px}
+#go.in{background:var(--in)}#go.out{background:var(--out)}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--mut)}
+.status{font-size:14px;color:var(--mut);margin:8px 0 0}
+.status.err{color:var(--bad)}
+h2{font-size:17px;margin:28px 0 10px;display:flex;justify-content:space-between;align-items:center}
+h2 button{padding:6px 10px;font-size:13px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+li img{width:64px;height:84px;object-fit:cover;border-radius:8px;flex:none}
+li div{font-size:14px;min-width:0}
+li strong{font-size:15px}
+.tag{display:inline-block;padding:0 8px;border-radius:99px;font-size:12px;margin-left:6px;color:#06110b}
+.tag.in{background:var(--in)}.tag.out{background:var(--out)}
+li a{color:var(--ac)}
+.empty{color:var(--mut);font-size:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.tools button{padding:8px 12px;font-size:14px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-weight:500;border-top:0}
+.live{color:var(--out)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Цаг бүртгэл</h1>
+  <p class="sub">Зураг авч ирц бүртгэнэ. Зураг дээр огноо, цаг, байршил хэвлэгдэнэ.</p>
+
+  <div class="cam">
+    <video id="vid" autoplay playsinline muted></video>
+    <canvas id="shot"></canvas>
+    <div class="msg" id="camMsg">Камер асаах хүлээгдэж байна…</div>
+    <div class="hud"><b id="now">--:--:--</b><span id="today"></span><br><span id="loc">Байршил хайж байна…</span></div>
+  </div>
+
+  <div class="row"><input id="name" placeholder="Таны нэр" autocomplete="name" maxlength="40"></div>
+  <button id="go" disabled>Камер хүлээж байна</button>
+  <p class="status" id="status" role="status"></p>
+
+  <h2>Өдрийн нийлбэр</h2>
+  <div class="wrap" id="sum"></div>
+
+  <h2>Excel рүү татах</h2>
+  <div class="tools">
+    <button class="ghost" id="expSum">Өдрийн нийлбэр (.csv)</button>
+    <button class="ghost" id="expAll">Бүх бүртгэл (.csv)</button>
+  </div>
+
+  <h2>Бүртгэлүүд <button class="ghost" id="clear">Бүгдийг устгах</button></h2>
+  <ul id="list"></ul>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const KEY = 'clockins.v1', NAMEKEY = 'clockins.name';
+let pos = null, camOk = false, clearArmed = false;
+
+const pad = n => String(n).padStart(2, '0');
+const fmtDate = d => `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())}`;
+const fmtTime = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return []; } }
+function save(a){ try { localStorage.setItem(KEY, JSON.stringify(a)); return true; } catch(e){ return false; } }
+
+// live clock
+function tick(){ const d = new Date(); $('#now').textContent = fmtTime(d); $('#today').textContent = fmtDate(d); }
+tick(); setInterval(tick, 1000);
+
+// camera
+async function startCam(){
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user', width:{ideal:1280} }, audio:false });
+    $('#vid').srcObject = s; $('#camMsg').style.display = 'none'; camOk = true;
+  } catch(e){
+    $('#camMsg').textContent = 'Камерт хандах эрх олгоогүй байна. Хөтчийн тохиргооноос камерыг зөвшөөрч, хуудсыг дахин ачаална уу.';
+  }
+  refresh();
+}
+
+// location
+function startGeo(){
+  if(!navigator.geolocation){ $('#loc').textContent = 'Энэ төхөөрөмж байршил дэмжихгүй'; return; }
+  navigator.geolocation.watchPosition(p => {
+    pos = p;
+    $('#loc').textContent = `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)} (±${Math.round(p.coords.accuracy)} м)`;
+    refresh();
+  }, () => {
+    pos = null; $('#loc').textContent = 'Байршлын эрх олгоогүй байна';
+    refresh();
+  }, { enableHighAccuracy:true, maximumAge:10000, timeout:20000 });
+}
+
+// next action for this person: in -> out -> in ...
+function nextType(){
+  const n = $('#name').value.trim();
+  const last = load().find(r => r.name.toLowerCase() === n.toLowerCase());
+  return last && last.type === 'in' ? 'out' : 'in';
+}
+function refresh(){
+  const b = $('#go'), t = nextType();
+  b.className = t;
+  const ready = camOk && pos && $('#name').value.trim();
+  b.disabled = !ready;
+  b.textContent = t === 'in' ? 'Ирсэн цагаа бүртгэх' : 'Явсан цагаа бүртгэх';
+  const st = $('#status'); st.className = 'status';
+  if(!camOk) st.textContent = 'Камер шаардлагатай.';
+  else if(!pos) st.textContent = 'Байршил шаардлагатай. Байршлын эрхийг зөвшөөрнө үү.';
+  else if(!$('#name').value.trim()) st.textContent = 'Нэрээ оруулна уу.';
+  else if(!st.dataset.keep) st.textContent = '';
+}
+
+// capture + stamp
+function capture(){
+  const v = $('#vid'), c = $('#shot'), ctx = c.getContext('2d');
+  const W = Math.min(720, v.videoWidth), H = Math.round(W * v.videoHeight / v.videoWidth);
+  c.width = W; c.height = H;
+  ctx.drawImage(v, 0, 0, W, H);
+
+  const d = new Date(), type = nextType(), name = $('#name').value.trim();
+  const la = pos.coords.latitude, lo = pos.coords.longitude, ac = Math.round(pos.coords.accuracy);
+  const lines = [
+    `${type === 'in' ? 'ИРСЭН' : 'ЯВСАН'}  ${name}`,
+    `${fmtDate(d)}  ${fmtTime(d)}`,
+    `${la.toFixed(5)}, ${lo.toFixed(5)}  (±${ac} м)`
+  ];
+  const fs = Math.round(W / 26), lh = Math.round(fs * 1.35), bh = lh * lines.length + fs;
+  const g = ctx.createLinearGradient(0, H - bh - fs, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.35, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,.85)');
+  ctx.fillStyle = g; ctx.fillRect(0, H - bh - fs, W, bh + fs);
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'top';
+  lines.forEach((t, i) => {
+    ctx.font = `${i === 1 ? '700 ' : ''}${i === 1 ? Math.round(fs * 1.25) : fs}px system-ui, sans-serif`;
+    ctx.fillText(t, fs * .7, H - bh + i * lh);
+  });
+  return { id: d.getTime(), name, type, ts: d.toISOString(), lat: la, lng: lo, acc: ac, img: c.toDataURL('image/jpeg', .72) };
+}
+
+$('#go').addEventListener('click', () => {
+  if(!pos) return;
+  const rec = capture();
+  try { localStorage.setItem(NAMEKEY, rec.name); } catch(e){}
+  let all = [rec, ...load()].slice(0, 60);
+  const st = $('#status'); st.dataset.keep = '1';
+  if(save(all)){ st.className = 'status'; st.textContent = `${rec.type === 'in' ? 'Ирсэн' : 'Явсан'} цаг бүртгэгдлээ: ${fmtTime(new Date(rec.ts))}`; }
+  else { st.className = 'status err'; st.textContent = 'Хадгалах зай дүүрсэн. Хуучин бүртгэлийг устгана уу.'; }
+  render(); refresh();
+  setTimeout(() => { delete st.dataset.keep; }, 4000);
+});
+
+function render(){
+  const all = load(), ul = $('#list');
+  renderSummary();
+  if(!all.length){ ul.innerHTML = '<li class="empty">Одоогоор бүртгэл байхгүй. Нэрээ бичээд эхний бүртгэлээ хийнэ үү.</li>'; return; }
+  ul.innerHTML = all.map(r => {
+    const d = new Date(r.ts), fn = `${r.name}-${fmtDate(d)}-${fmtTime(d).replace(/:/g,'')}.jpg`;
+    return `<li><a href="${r.img}" download="${esc(fn)}" title="Зураг татах"><img src="${r.img}" alt="${esc(r.name)} бүртгэлийн зураг"></a>
+      <div><strong>${esc(r.name)}</strong><span class="tag ${r.type}">${r.type === 'in' ? 'Ирсэн' : 'Явсан'}</span><br>
+      ${fmtDate(d)} ${fmtTime(d)}<br>
+      <a href="https://www.google.com/maps?q=${r.lat},${r.lng}" target="_blank" rel="noopener">${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}</a> (±${r.acc} м)</div></li>`;
+  }).join('');
+}
+
+// daily summary: pair each "in" with the next "out" per person
+const hm = ms => `${Math.floor(ms / 36e5)} цаг ${pad(Math.floor(ms % 36e5 / 6e4))} мин`;
+function summarize(){
+  const asc = [...load()].sort((a, b) => a.id - b.id), map = {}, open = {};
+  asc.forEach(r => {
+    const d = new Date(r.ts), p = r.name.toLowerCase();
+    if(r.type === 'in'){
+      const day = fmtDate(d), k = day + '|' + p;
+      const o = map[k] || (map[k] = { day, name: r.name, first: d, last: null, ms: 0, working: false });
+      open[p] = { k, start: d }; o.working = true;
+    } else if(open[p]){
+      const o = map[open[p].k];
+      o.ms += d - open[p].start; o.last = d; o.working = false; delete open[p];
+    }
+  });
+  return Object.values(map).sort((a, b) => b.first - a.first);
+}
+function renderSummary(){
+  const rows = summarize().slice(0, 30), el = $('#sum');
+  if(!rows.length){ el.innerHTML = '<p class="empty">Бүртгэл хийсний дараа өдөр бүрийн ажилласан цаг энд гарна.</p>'; return; }
+  el.innerHTML = '<table><thead><tr><th>Огноо</th><th>Нэр</th><th>Ирсэн</th><th>Явсан</th><th>Нийт</th></tr></thead><tbody>' +
+    rows.map(o => `<tr><td>${o.day}</td><td>${esc(o.name)}</td><td>${fmtTime(o.first).slice(0,5)}</td>
+      <td>${o.last ? fmtTime(o.last).slice(0,5) : '<span class="live">ажиллаж байна</span>'}</td><td>${o.ms ? hm(o.ms) : '-'}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+
+// CSV export (BOM so Excel reads Mongolian text correctly)
+const safe = s => /^[=+\-@]/.test(s) ? "'" + s : s;
+const csv = rows => '\uFEFF' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+function dl(fileName, text){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('#expSum').addEventListener('click', () => {
+  const rows = summarize().map(o => [o.day, safe(o.name), fmtTime(o.first), o.last ? fmtTime(o.last) : '', o.ms ? (o.ms / 36e5).toFixed(2) : '', o.working ? 'Ажиллаж байна' : '']);
+  dl(`ajiltan-udriin-niilber-${fmtDate(new Date())}.csv`, csv([['Огноо', 'Нэр', 'Ирсэн', 'Явсан', 'Нийт цаг', 'Төлөв'], ...rows]));
+});
+$('#expAll').addEventListener('click', () => {
+  const rows = load().map(r => { const d = new Date(r.ts);
+    return [safe(r.name), r.type === 'in' ? 'Ирсэн' : 'Явсан', fmtDate(d), fmtTime(d), r.lat, r.lng, r.acc, `https://www.google.com/maps?q=${r.lat},${r.lng}`]; });
+  dl(`ajiltan-burtgel-${fmtDate(new Date())}.csv`, csv([['Нэр', 'Төрөл', 'Огноо', 'Цаг', 'Өргөрөг', 'Уртраг', 'Нарийвчлал (м)', 'Газрын зураг'], ...rows]));
+});
+
+$('#clear').addEventListener('click', e => {
+  if(!clearArmed){ clearArmed = true; e.target.textContent = 'Дахин дарж баталгаажуулах'; setTimeout(() => { clearArmed = false; e.target.textContent = 'Бүгдийг устгах'; }, 3000); return; }
+  save([]); clearArmed = false; e.target.textContent = 'Бүгдийг устгах'; render(); refresh();
+});
+
+$('#name').addEventListener('input', refresh);
+try { $('#name').value = localStorage.getItem(NAMEKEY) || ''; } catch(e){}
+render(); startCam(); startGeo(); refresh();
+</script>
+</body>
+</html>
