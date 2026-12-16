@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation'
+import { DemoRouteFallback } from '@/components/demo-route-fallback'
 
 export default function SignInPage() {
-  redirect('/demo')
+  return <DemoRouteFallback title="Нэвтрэх" />
 }
