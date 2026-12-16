@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowLeft, Clock3, RotateCcw, Users } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowLeft, Camera, Clock3, RotateCcw, Users, X } from 'lucide-react'
 import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,14 +13,15 @@ type DemoEmployee = {
   department: string
   position: string
   clockedInAt: string | null
+  clockInPhoto?: string | null
 }
 
 const STORAGE_KEY = 'ajiltan-browser-demo-v1'
 
 const SAMPLE_EMPLOYEES: DemoEmployee[] = [
-  { id: 'demo-1', name: 'Бат-Эрдэнэ', department: 'Захиргаа', position: 'Менежер', clockedInAt: null },
-  { id: 'demo-2', name: 'Номин', department: 'Санхүү', position: 'Нягтлан бодогч', clockedInAt: null },
-  { id: 'demo-3', name: 'Тэмүүлэн', department: 'Хүний нөөц', position: 'Мэргэжилтэн', clockedInAt: null },
+  { id: 'demo-1', name: 'Бат-Эрдэнэ', department: 'Захиргаа', position: 'Менежер', clockedInAt: null, clockInPhoto: null },
+  { id: 'demo-2', name: 'Номин', department: 'Санхүү', position: 'Нягтлан бодогч', clockedInAt: null, clockInPhoto: null },
+  { id: 'demo-3', name: 'Тэмүүлэн', department: 'Хүний нөөц', position: 'Мэргэжилтэн', clockedInAt: null, clockInPhoto: null },
 ]
 
 function readEmployees(): DemoEmployee[] {
@@ -37,7 +38,8 @@ function readEmployees(): DemoEmployee[] {
           typeof item.name === 'string' &&
           typeof item.department === 'string' &&
           typeof item.position === 'string' &&
-          (typeof item.clockedInAt === 'string' || item.clockedInAt === null),
+          (typeof item.clockedInAt === 'string' || item.clockedInAt === null) &&
+          (item.clockInPhoto === undefined || typeof item.clockInPhoto === 'string' || item.clockInPhoto === null),
       )
     ) {
       return parsed
@@ -58,6 +60,11 @@ export default function DemoPage() {
   const [name, setName] = useState('')
   const [department, setDepartment] = useState('')
   const [position, setPosition] = useState('')
+  const [clockInEmployeeId, setClockInEmployeeId] = useState<string | null>(null)
+  const [cameraReady, setCameraReady] = useState(false)
+  const [cameraError, setCameraError] = useState<string | null>(null)
+  const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
     setEmployees(readEmployees())
@@ -67,6 +74,37 @@ export default function DemoPage() {
   useEffect(() => {
     if (isReady) localStorage.setItem(STORAGE_KEY, JSON.stringify(employees))
   }, [employees, isReady])
+
+  useEffect(() => {
+    if (!clockInEmployeeId) return
+
+    let cancelled = false
+    let stream: MediaStream | null = null
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Энэ хөтөч камер ашиглах боломжгүй байна.')
+      return
+    }
+
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      .then((cameraStream) => {
+        if (cancelled) {
+          cameraStream.getTracks().forEach((track) => track.stop())
+          return
+        }
+        stream = cameraStream
+        if (videoRef.current) videoRef.current.srcObject = cameraStream
+      })
+      .catch(() => {
+        if (!cancelled) setCameraError('Камерын зөвшөөрөл өгч, дахин оролдоно уу.')
+      })
+
+    return () => {
+      cancelled = true
+      stream?.getTracks().forEach((track) => track.stop())
+    }
+  }, [clockInEmployeeId])
 
   function addEmployee(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -84,11 +122,55 @@ export default function DemoPage() {
     setPosition('')
   }
 
-  function toggleAttendance(id: string) {
+  function requestClockIn(id: string) {
+    setCameraError(null)
+    setCapturedPhoto(null)
+    setCameraReady(false)
+    setClockInEmployeeId(id)
+  }
+
+  function capturePhoto() {
+    const video = videoRef.current
+    if (!video?.videoWidth || !video.videoHeight) return
+
+    const maxDimension = 640
+    const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, video.videoHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(video.videoWidth * scale)
+    canvas.height = Math.round(video.videoHeight * scale)
+    const context = canvas.getContext('2d')
+    if (!context) {
+      setCameraError('Зураг боловсруулах боломжгүй байна.')
+      return
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height)
+    setCapturedPhoto(canvas.toDataURL('image/jpeg', 0.7))
+  }
+
+  function confirmClockIn() {
+    if (!clockInEmployeeId || !capturedPhoto) return
+    setEmployees((current) =>
+      current.map((employee) =>
+        employee.id === clockInEmployeeId
+          ? { ...employee, clockedInAt: new Date().toISOString(), clockInPhoto: capturedPhoto }
+          : employee,
+      ),
+    )
+    setClockInEmployeeId(null)
+    setCapturedPhoto(null)
+  }
+
+  function closeClockIn() {
+    setClockInEmployeeId(null)
+    setCapturedPhoto(null)
+    setCameraError(null)
+  }
+
+  function clockOut(id: string) {
     setEmployees((current) =>
       current.map((employee) =>
         employee.id === id
-          ? { ...employee, clockedInAt: employee.clockedInAt ? null : new Date().toISOString() }
+          ? { ...employee, clockedInAt: null, clockInPhoto: null }
           : employee,
       ),
     )
@@ -170,14 +252,23 @@ export default function DemoPage() {
                         <span className={employee.clockedInAt ? 'text-emerald-400' : 'text-muted-foreground'}>
                           {employee.clockedInAt ? 'Ирсэн' : 'Ирээгүй'}
                         </span>
+                        {employee.clockInPhoto && (
+                          <img
+                            src={employee.clockInPhoto}
+                            alt={`${employee.name}-ий ирцийн зураг`}
+                            className="mt-2 size-12 rounded-md object-cover"
+                          />
+                        )}
                       </td>
                       <td className="px-3 py-4 tabular-nums text-muted-foreground">
                         {employee.clockedInAt ? formatTime(employee.clockedInAt) : '—'}
                       </td>
                       <td className="px-3 py-4 text-right">
-                        <Button size="sm" variant={employee.clockedInAt ? 'outline' : 'default'} onClick={() => toggleAttendance(employee.id)}>
-                          {employee.clockedInAt ? 'Гарах' : 'Ирэх'}
-                        </Button>
+                        {employee.clockedInAt ? (
+                          <Button size="sm" variant="outline" onClick={() => clockOut(employee.id)}>Гарах</Button>
+                        ) : (
+                          <Button size="sm" onClick={() => requestClockIn(employee.id)}>Ирэх</Button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -207,6 +298,52 @@ export default function DemoPage() {
           </form>
         </section>
       </main>
+      {clockInEmployeeId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-labelledby="clock-in-title">
+          <section className="flex w-full max-w-lg flex-col gap-4 border border-border bg-card p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="clock-in-title" className="font-display text-lg font-semibold">Ирэх цаг бүртгэх зураг</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Ирц бүртгэхийн өмнө зураг авах шаардлагатай.</p>
+              </div>
+              <Button variant="ghost" size="icon" aria-label="Хаах" onClick={closeClockIn}>
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+            <div className="relative flex min-h-56 items-center justify-center overflow-hidden bg-black">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                onCanPlay={() => setCameraReady(true)}
+                className={`max-h-[55vh] w-full object-contain ${capturedPhoto ? 'invisible' : ''}`}
+              />
+              {capturedPhoto && (
+                <img
+                  src={capturedPhoto}
+                  alt="Ирцийн зурагны урьдчилсан харагдац"
+                  className="absolute inset-0 max-h-[55vh] h-full w-full object-contain"
+                />
+              )}
+            </div>
+            {cameraError && <p role="alert" className="text-sm text-destructive">{cameraError}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              {capturedPhoto ? (
+                <>
+                  <Button variant="outline" onClick={() => setCapturedPhoto(null)}>Дахин зураг авах</Button>
+                  <Button onClick={confirmClockIn}>Зурагтай бүртгэх</Button>
+                </>
+              ) : (
+                <Button onClick={capturePhoto} disabled={!cameraReady}>
+                  <Camera aria-hidden="true" />
+                  Зураг авах
+                </Button>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }
