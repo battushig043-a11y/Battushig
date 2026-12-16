@@ -1,4 +1,4 @@
-import { Building2, KeyRound, Lock, UserPlus } from 'lucide-react'
+import { Building2, Clock3, HardDrive, UserPlus } from 'lucide-react'
 
 const FEATURES = [
   {
@@ -7,14 +7,14 @@ const FEATURES = [
     text: 'Нэр, имэйл, утас, албан тушаал, хэлтэс, цалинг нэг маягтаар бүртгэнэ.',
   },
   {
-    icon: KeyRound,
-    title: 'Хоёр түвшний эрх',
-    text: 'Админ бүх зүйлийг удирдана. Хэрэглэгч зөвхөн ажилчдын жагсаалтыг харна.',
+    icon: Clock3,
+    title: 'Ирцийн туршилт',
+    text: 'Ажилтан бүрийн ирсэн, гарсан цагийг демо самбараас тэмдэглэнэ.',
   },
   {
-    icon: Lock,
-    title: 'Нууц мэдээлэл хамгаалагдсан',
-    text: 'Цалингийн мэдээлэл зөвхөн админд серверээс илгээгдэнэ.',
+    icon: HardDrive,
+    title: 'Зөвхөн энэ хөтөчид',
+    text: 'Демо өгөгдөл сервер рүү илгээгдэхгүй бөгөөд энэ төхөөрөмжөөс гарахгүй.',
   },
   {
     icon: Building2,
