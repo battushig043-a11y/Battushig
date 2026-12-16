@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, serial, integer, date } from 'drizzle-orm/pg-core'
+import { pgTable, text, timestamp, boolean, serial, integer, date, doublePrecision } from 'drizzle-orm/pg-core'
 
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
@@ -63,6 +63,24 @@ export const employees = pgTable('employees', {
   hiredAt: date('hiredAt').notNull().defaultNow(),
   createdBy: text('createdBy').notNull(),
   createdAt: timestamp('createdAt').notNull().defaultNow(),
+})
+
+export const attendance = pgTable('attendance', {
+  id: serial('id').primaryKey(),
+  employeeId: integer('employeeId')
+    .notNull()
+    .references(() => employees.id, { onDelete: 'cascade' }),
+  userId: text('userId')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  clockIn: timestamp('clockIn').notNull().defaultNow(),
+  clockOut: timestamp('clockOut'),
+  inLat: doublePrecision('inLat').notNull(),
+  inLng: doublePrecision('inLng').notNull(),
+  inAccuracy: doublePrecision('inAccuracy').notNull(),
+  outLat: doublePrecision('outLat'),
+  outLng: doublePrecision('outLng'),
+  outAccuracy: doublePrecision('outAccuracy'),
 })
 
 export type Employee = typeof employees.$inferSelect
