@@ -7,6 +7,10 @@ function escapeCsv(value: string | number | null) {
 }
 
 export async function GET() {
+  if (process.env.GITHUB_PAGES === 'true') {
+    return new NextResponse(null, { status: 404 })
+  }
+
   const records = await listAttendance()
   const today = new Date()
   const rows = records.filter((record) => {

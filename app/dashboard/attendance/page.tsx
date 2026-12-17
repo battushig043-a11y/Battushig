@@ -2,6 +2,10 @@ import { listAttendance } from '@/app/actions/attendance'
 import { formatDate, formatTime } from '@/lib/time'
 
 export default async function AttendancePage() {
+  if (process.env.GITHUB_PAGES === 'true') {
+    return <div className="mx-auto max-w-7xl"><a href="/demo" className="text-primary underline">Демо ирцийн самбарт очих</a></div>
+  }
+
   const rows = await listAttendance()
 
   return (

@@ -3,6 +3,10 @@ import { Sidebar } from '@/components/dashboard/sidebar'
 import { getCurrentUser } from '@/lib/session'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  if (process.env.GITHUB_PAGES === 'true') {
+    return <main className="min-h-screen px-5 py-8">{children}</main>
+  }
+
   const user = await getCurrentUser()
   if (!user) redirect('/sign-in')
 

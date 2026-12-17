@@ -6,6 +6,10 @@ import { StatsCards } from '@/components/dashboard/stats-cards'
 import { getCurrentUser } from '@/lib/session'
 
 export default async function DashboardPage() {
+  if (process.env.GITHUB_PAGES === 'true') {
+    return <div className="mx-auto max-w-7xl"><a href="/demo" className="text-primary underline">Бизнесийн демо самбарт очих</a></div>
+  }
+
   const user = await getCurrentUser()
   if (!user) return null
   const employees = await listEmployees()

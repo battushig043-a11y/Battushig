@@ -3,6 +3,10 @@ import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/time'
 
 export default async function UsersPage() {
+  if (process.env.GITHUB_PAGES === 'true') {
+    return <div className="mx-auto max-w-7xl"><a href="/demo" className="text-primary underline">Демо ажилтны самбарт очих</a></div>
+  }
+
   const users = await listUsers()
 
   return (
