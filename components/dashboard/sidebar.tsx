@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { LayoutGrid, ShieldCheck } from 'lucide-react'
+import { CalendarCheck, LayoutGrid, ShieldCheck } from 'lucide-react'
 import { Logo } from '@/components/logo'
 import { Badge } from '@/components/ui/badge'
 import { SignOutButton } from '@/components/dashboard/sign-out-button'
@@ -9,6 +9,7 @@ export function Sidebar({ user }: { user: AppUser }) {
   const isAdmin = user.role === 'admin'
   const links = [
     { href: '/dashboard', label: 'Ажилчид', icon: LayoutGrid },
+    ...(isAdmin ? [{ href: '/dashboard/attendance', label: 'Ирцийн бүртгэл', icon: CalendarCheck }] : []),
     ...(isAdmin ? [{ href: '/dashboard/users', label: 'Хэрэглэгчид', icon: ShieldCheck }] : []),
   ]
 

@@ -1,5 +1,10 @@
-import { DemoRouteFallback } from '@/components/demo-route-fallback'
+import { AuthForm } from '@/components/auth-form'
+import { AuthShell } from '@/components/auth-shell'
 
 export default function SignInPage() {
-  return <DemoRouteFallback title="Нэвтрэх" />
+  return (
+    <AuthShell title="Нэвтрэх" subtitle="Ажлын бүртгэлийн системд нэвтэрнэ үү.">
+      <AuthForm mode="sign-in" />
+    </AuthShell>
+  )
 }

@@ -1,7 +1,7 @@
 import { betterAuth } from 'better-auth'
 import { pool } from '@/lib/db'
 
-export const ADMIN_EMAIL = 'battushig043@gmail.com'
+export const ADMIN_EMAIL = (process.env.ADMIN_EMAIL ?? 'battushig043@gmail.com').trim().toLowerCase()
 
 export const auth = betterAuth({
   database: pool,
