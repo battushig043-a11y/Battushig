@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Camera, Download, LogIn, LogOut, Plus, RotateCcw, Trash2, Users, X } from 'lucide-react'
+import { ArrowLeft, Camera, Download, LogIn, LogOut, MapPin, Plus, RotateCcw, Trash2, Users, X } from 'lucide-react'
 import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,6 +23,7 @@ type Attendance = {
   photo: string
   latitude: number | null
   longitude: number | null
+  accuracy: number | null
 }
 
 const EMPLOYEE_KEY = 'ajiltan-clock-employees-v2'
@@ -59,6 +60,8 @@ export default function DemoPage() {
   const [cameraReady, setCameraReady] = useState(false)
   const [cameraError, setCameraError] = useState<string | null>(null)
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null)
+  const [liveLocation, setLiveLocation] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null)
+  const [locationError, setLocationError] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [department, setDepartment] = useState('')
   const [position, setPosition] = useState('')
@@ -81,6 +84,31 @@ export default function DemoPage() {
   useEffect(() => {
     if (ready) localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(attendance))
   }, [attendance, ready])
+
+  useEffect(() => {
+    if (!selectedEmployee) return
+
+    if (!navigator.geolocation) {
+      setLocationError('Энэ хөтөч байршил дэмжихгүй байна.')
+      return
+    }
+
+    setLocationError(null)
+    const watcher = navigator.geolocation.watchPosition(
+      (position) => {
+        setLiveLocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        })
+        setLocationError(null)
+      },
+      () => setLocationError('Байршлын зөвшөөрөл өгнө үү. Байршил баталгаажтал бүртгэх боломжгүй.'),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 },
+    )
+
+    return () => navigator.geolocation.clearWatch(watcher)
+  }, [selectedEmployee])
 
   useEffect(() => {
     if (!selectedEmployee) {
@@ -161,21 +189,10 @@ export default function DemoPage() {
     setCapturedPhoto(canvas.toDataURL('image/jpeg', 0.72))
   }
 
-  async function confirmAttendance() {
-    if (!selectedEmployee || !capturedPhoto) return
-
-    let latitude: number | null = null
-    let longitude: number | null = null
-    if (navigator.geolocation) {
-      try {
-        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 5000 })
-        })
-        latitude = position.coords.latitude
-        longitude = position.coords.longitude
-      } catch {
-        // Location is optional; the attendance record remains valid without it.
-      }
+  function confirmAttendance() {
+    if (!selectedEmployee || !capturedPhoto || !liveLocation) {
+      setLocationError('Байршил баталгаажтал бүртгэх боломжгүй.')
+      return
     }
 
     const type = isWorking(selectedEmployee.id) ? 'out' : 'in'
@@ -186,14 +203,17 @@ export default function DemoPage() {
       type,
       timestamp: new Date().toISOString(),
       photo: capturedPhoto,
-      latitude,
-      longitude,
+      latitude: liveLocation.latitude,
+      longitude: liveLocation.longitude,
+      accuracy: liveLocation.accuracy,
     }, ...current])
     closeCamera()
   }
 
   function closeCamera() {
     setSelectedEmployee(null)
+    setLiveLocation(null)
+    setLocationError(null)
     setCapturedPhoto(null)
     setCameraReady(false)
     setCameraError(null)
@@ -216,8 +236,9 @@ export default function DemoPage() {
       formatTime(record.timestamp),
       record.latitude,
       record.longitude,
+      record.accuracy,
     ])
-    const csv = '\uFEFF' + [['Нэр', 'Төрөл', 'Огноо', 'Цаг', 'Өргөрөг', 'Уртраг'], ...rows]
+    const csv = '\uFEFF' + [['Нэр', 'Төрөл', 'Огноо', 'Цаг', 'Өргөрөг', 'Уртраг', 'Нарийвчлал (м)'], ...rows]
       .map((row) => row.map(escapeCell).join(','))
       .join('\r\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
@@ -326,6 +347,16 @@ export default function DemoPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{record.employeeName}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{formatDate(record.timestamp)} · {formatTime(record.timestamp)}</p>
+                    {record.latitude !== null && record.longitude !== null ? (
+                      <a
+                        href={`https://www.google.com/maps?q=${record.latitude},${record.longitude}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 block text-xs text-primary"
+                      >
+                        Байршил: ±{record.accuracy ? Math.round(record.accuracy) : '?'} м
+                      </a>
+                    ) : null}
                   </div>
                   <span className={record.type === 'in' ? 'text-sm text-emerald-400' : 'text-sm text-accent'}>{record.type === 'in' ? 'Ирсэн' : 'Явсан'}</span>
                 </div>
@@ -348,11 +379,25 @@ export default function DemoPage() {
               {!cameraReady && !cameraError && <p className="absolute text-sm text-muted-foreground">Камер ачаалж байна…</p>}
             </div>
             {cameraError && <p role="alert" className="mt-3 text-sm text-destructive">{cameraError}</p>}
+            <div className="mt-3 border-y border-border py-3">
+              <div className="flex items-center gap-2 text-sm">
+                <MapPin className={liveLocation ? 'size-4 text-emerald-400' : 'size-4 text-destructive'} aria-hidden="true" />
+                {liveLocation ? (
+                  <span>
+                    <strong className="font-medium tabular-nums">{liveLocation.latitude.toFixed(5)}, {liveLocation.longitude.toFixed(5)}</strong>
+                    <span className="ml-2 text-muted-foreground">Нарийвчлал ±{Math.round(liveLocation.accuracy)} м</span>
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">Байршил баталгаажуулж байна…</span>
+                )}
+              </div>
+              {locationError && <p role="alert" className="mt-2 text-sm text-destructive">{locationError}</p>}
+            </div>
             <div className="mt-4 flex justify-end gap-2">
               {capturedPhoto ? (
                 <>
                   <Button variant="outline" onClick={() => setCapturedPhoto(null)}><Camera aria-hidden="true" /> Дахин авах</Button>
-                  <Button onClick={confirmAttendance}><Camera aria-hidden="true" /> Бүртгэх</Button>
+                  <Button onClick={confirmAttendance} disabled={!liveLocation}><Camera aria-hidden="true" /> Бүртгэх</Button>
                 </>
               ) : (
                 <Button onClick={capturePhoto} disabled={!cameraReady}><Camera aria-hidden="true" /> Зураг авах</Button>
