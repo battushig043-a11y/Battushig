@@ -224,12 +224,24 @@ export default function DemoPage() {
     setAttendance([])
   }
 
-  function exportCsv() {
+  function exportCsv(scope: 'today' | 'all') {
+    const localDateKey = (value: string | Date) => {
+      const date = typeof value === 'string' ? new Date(value) : value
+      const year = date.getFullYear()
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      return `${year}-${month}-${day}`
+    }
+
+    const records = scope === 'today'
+      ? attendance.filter((record) => localDateKey(record.timestamp) === localDateKey(now))
+      : attendance
+
     const escapeCell = (value: string | number | null) => {
       const text = value === null ? '' : String(value)
       return '"' + (text.replace(/^[=+@-]/, "'$&").replace(/"/g, '""')) + '"'
     }
-    const rows = attendance.map((record) => [
+    const rows = records.map((record) => [
       record.employeeName,
       record.type === 'in' ? 'Ирсэн' : 'Явсан',
       formatDate(record.timestamp),
@@ -237,14 +249,17 @@ export default function DemoPage() {
       record.latitude,
       record.longitude,
       record.accuracy,
+      record.latitude !== null && record.longitude !== null
+        ? `https://www.google.com/maps?q=${record.latitude},${record.longitude}`
+        : '',
     ])
-    const csv = '\uFEFF' + [['Нэр', 'Төрөл', 'Огноо', 'Цаг', 'Өргөрөг', 'Уртраг', 'Нарийвчлал (м)'], ...rows]
+    const csv = '\uFEFF' + [['Нэр', 'Төрөл', 'Огноо', 'Цаг', 'Өргөрөг', 'Уртраг', 'Нарийвчлал (м)', 'Газрын зураг'], ...rows]
       .map((row) => row.map(escapeCell).join(','))
       .join('\r\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = `ajiltan-irts-${now.toISOString().slice(0, 10)}.csv`
+    link.download = `ajiltan-irts-${scope}-${localDateKey(now)}.csv`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -269,9 +284,21 @@ export default function DemoPage() {
               {now.toLocaleDateString('mn-MN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })} · {now.toLocaleTimeString('mn-MN')}
             </p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={exportCsv} disabled={!attendance.length}>
-              <Download aria-hidden="true" /> Excel
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => exportCsv('today')}
+              disabled={!attendance.some((record) => {
+                const date = new Date(record.timestamp)
+                return date.getFullYear() === now.getFullYear()
+                  && date.getMonth() === now.getMonth()
+                  && date.getDate() === now.getDate()
+              })}
+            >
+              <Download aria-hidden="true" /> Өнөөдрийн Excel
+            </Button>
+            <Button variant="ghost" onClick={() => exportCsv('all')} disabled={!attendance.length}>
+              <Download aria-hidden="true" /> Бүх бүртгэл
             </Button>
             <Button variant="ghost" onClick={resetDemo}>
               <RotateCcw aria-hidden="true" /> Сэргээх
@@ -282,7 +309,12 @@ export default function DemoPage() {
         <section className="grid gap-4 py-6 sm:grid-cols-3">
           <div className="border-l-2 border-primary pl-4"><p className="text-sm text-muted-foreground">Нийт ажилтан</p><p className="mt-1 font-display text-2xl">{employees.length}</p></div>
           <div className="border-l-2 border-emerald-400 pl-4"><p className="text-sm text-muted-foreground">Ажил дээр</p><p className="mt-1 font-display text-2xl">{presentCount}</p></div>
-          <div className="border-l-2 border-accent pl-4"><p className="text-sm text-muted-foreground">Өнөөдрийн бүртгэл</p><p className="mt-1 font-display text-2xl">{attendance.filter((record) => record.timestamp.slice(0, 10) === now.toISOString().slice(0, 10)).length}</p></div>
+          <div className="border-l-2 border-accent pl-4"><p className="text-sm text-muted-foreground">Өнөөдрийн бүртгэл</p><p className="mt-1 font-display text-2xl">{attendance.filter((record) => {
+            const date = new Date(record.timestamp)
+            return date.getFullYear() === now.getFullYear()
+              && date.getMonth() === now.getMonth()
+              && date.getDate() === now.getDate()
+          }).length}</p></div>
         </section>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
