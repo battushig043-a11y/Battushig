@@ -3,7 +3,7 @@ import { AuthShell } from '@/components/auth-shell'
 
 export default function SignUpPage() {
   return (
-    <AuthShell title="Бүртгүүлэх" subtitle="Ажилтны бүртгэлээр шинэ хэрэглэгч үүсгэнэ үү.">
+    <AuthShell title="Бизнесээ бүртгэх" subtitle="Бизнесийн эзэн имэйлээр бүртгүүлж, дараа нь өөрийн ажилтнуудыг админ самбараас бүртгэнэ.">
       <AuthForm mode="sign-up" />
     </AuthShell>
   )
