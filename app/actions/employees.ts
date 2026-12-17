@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { and, desc, eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { employees } from '@/lib/db/schema'
@@ -21,8 +21,7 @@ export type FormState = { ok: boolean; message: string } | null
 
 export async function listEmployees() {
   const current = await requireUser()
-  if (!current.businessId) return []
-  const rows = await db.select().from(employees).where(eq(employees.businessId, current.businessId)).orderBy(desc(employees.createdAt))
+  const rows = await db.select().from(employees).orderBy(desc(employees.createdAt))
   if (current.role === 'admin') return rows
   return rows.map((row) => ({ ...row, salary: null as number | null }))
 }
@@ -38,25 +37,22 @@ export async function createEmployee(_prev: FormState, formData: FormData): Prom
     salary: formData.get('salary'),
   })
   if (!parsed.success) return { ok: false, message: 'Мэдээллээ зөв бөглөнө үү.' }
-  if (!admin.businessId) return { ok: false, message: 'Бизнес сонгогдоогүй байна.' }
-  await db.insert(employees).values({ ...parsed.data, businessId: admin.businessId, createdBy: admin.id })
+  await db.insert(employees).values({ ...parsed.data, createdBy: admin.id })
   revalidatePath('/dashboard')
   return { ok: true, message: 'Ажилтан амжилттай бүртгэгдлээ.' }
 }
 
 export async function toggleEmployeeStatus(id: number) {
-  const admin = await requireAdmin()
-  if (!admin.businessId) return
-  const [row] = await db.select({ status: employees.status }).from(employees).where(and(eq(employees.id, id), eq(employees.businessId, admin.businessId)))
+  await requireAdmin()
+  const [row] = await db.select({ status: employees.status }).from(employees).where(eq(employees.id, id))
   if (!row) return
   const status = row.status === 'active' ? 'leave' : 'active'
-  await db.update(employees).set({ status }).where(and(eq(employees.id, id), eq(employees.businessId, admin.businessId)))
+  await db.update(employees).set({ status }).where(eq(employees.id, id))
   revalidatePath('/dashboard')
 }
 
 export async function deleteEmployee(id: number) {
-  const admin = await requireAdmin()
-  if (!admin.businessId) return
-  await db.delete(employees).where(and(eq(employees.id, id), eq(employees.businessId, admin.businessId)))
+  await requireAdmin()
+  await db.delete(employees).where(eq(employees.id, id))
   revalidatePath('/dashboard')
 }

@@ -8,11 +8,10 @@ import { attendance, employees } from '@/lib/db/schema'
 import { requireAdmin, requireUser, type AppUser } from '@/lib/session'
 
 async function findLinkedEmployee(current: AppUser) {
-  if (!current.businessId) return null
   const [row] = await db
     .select({ id: employees.id, fullName: employees.fullName, position: employees.position })
     .from(employees)
-    .where(and(eq(employees.businessId, current.businessId), sql`lower(${employees.email}) = lower(${current.email})`))
+    .where(sql`lower(${employees.email}) = lower(${current.email})`)
     .limit(1)
   return row ?? null
 }
@@ -70,8 +69,7 @@ export async function clockOut(input: unknown): Promise<ClockResult> {
 }
 
 export async function listAttendance() {
-  const admin = await requireAdmin()
-  if (!admin.businessId) return []
+  await requireAdmin()
   return db
     .select({
       id: attendance.id,
@@ -87,7 +85,7 @@ export async function listAttendance() {
       outAccuracy: attendance.outAccuracy,
     })
     .from(attendance)
-    .innerJoin(employees, and(eq(attendance.employeeId, employees.id), eq(employees.businessId, admin.businessId)))
+    .innerJoin(employees, eq(attendance.employeeId, employees.id))
     .orderBy(desc(attendance.clockIn))
     .limit(100)
 }

@@ -42,26 +42,6 @@ export const account = pgTable('account', {
   updatedAt: timestamp('updatedAt').notNull().defaultNow(),
 })
 
-export const businesses = pgTable('businesses', {
-  id: serial('id').primaryKey(),
-  name: text('name').notNull(),
-  ownerId: text('ownerId')
-    .notNull()
-    .references(() => user.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('createdAt').notNull().defaultNow(),
-})
-
-export const businessMembers = pgTable('businessMembers', {
-  businessId: integer('businessId')
-    .notNull()
-    .references(() => businesses.id, { onDelete: 'cascade' }),
-  userId: text('userId')
-    .notNull()
-    .references(() => user.id, { onDelete: 'cascade' }),
-  role: text('role').notNull().default('user'),
-  createdAt: timestamp('createdAt').notNull().defaultNow(),
-})
-
 export const verification = pgTable('verification', {
   id: text('id').primaryKey(),
   identifier: text('identifier').notNull(),
@@ -73,9 +53,6 @@ export const verification = pgTable('verification', {
 
 export const employees = pgTable('employees', {
   id: serial('id').primaryKey(),
-  businessId: integer('businessId')
-    .notNull()
-    .references(() => businesses.id, { onDelete: 'cascade' }),
   fullName: text('fullName').notNull(),
   email: text('email').notNull(),
   phone: text('phone'),

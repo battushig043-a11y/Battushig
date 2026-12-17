@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Building2, Camera, Download, LogIn, LogOut, MapPin, Plus, RotateCcw, Trash2, Users, X } from 'lucide-react'
+import { ArrowLeft, Camera, Download, LogIn, LogOut, MapPin, Plus, RotateCcw, Trash2, Users, X } from 'lucide-react'
 import { Logo } from '@/components/logo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,7 +28,6 @@ type Attendance = {
 
 const EMPLOYEE_KEY = 'ajiltan-clock-employees-v2'
 const ATTENDANCE_KEY = 'ajiltan-clock-attendance-v2'
-const BUSINESS_KEY = 'ajiltan-demo-business-v1'
 
 const SAMPLE_EMPLOYEES: Employee[] = [
   { id: 'employee-1', name: 'Бат-Эрдэнэ', department: 'Захиргаа', position: 'Менежер' },
@@ -66,18 +65,13 @@ export default function DemoPage() {
   const [name, setName] = useState('')
   const [department, setDepartment] = useState('')
   const [position, setPosition] = useState('')
-  const [businessName, setBusinessName] = useState('Миний байгууллага')
-  const [businessDraft, setBusinessDraft] = useState('Миний байгууллага')
-  const [now, setNow] = useState(new Date(0))
+  const [now, setNow] = useState(new Date())
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
 
   useEffect(() => {
     setEmployees(readStored(EMPLOYEE_KEY, SAMPLE_EMPLOYEES))
     setAttendance(readStored(ATTENDANCE_KEY, []))
-    const storedBusiness = readStored(BUSINESS_KEY, 'Миний байгууллага')
-    setBusinessName(storedBusiness)
-    setBusinessDraft(storedBusiness)
     setReady(true)
     const timer = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(timer)
@@ -90,10 +84,6 @@ export default function DemoPage() {
   useEffect(() => {
     if (ready) localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(attendance))
   }, [attendance, ready])
-
-  useEffect(() => {
-    if (ready) localStorage.setItem(BUSINESS_KEY, businessName)
-  }, [businessName, ready])
 
   useEffect(() => {
     if (!selectedEmployee) return
@@ -229,18 +219,9 @@ export default function DemoPage() {
     setCameraError(null)
   }
 
-  function saveBusiness(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const cleanName = businessDraft.trim()
-    if (!cleanName) return
-    setBusinessName(cleanName)
-  }
-
   function resetDemo() {
     setEmployees(SAMPLE_EMPLOYEES)
     setAttendance([])
-    setBusinessName('Миний байгууллага')
-    setBusinessDraft('Миний байгууллага')
   }
 
   function exportCsv(scope: 'today' | 'all') {
@@ -297,8 +278,8 @@ export default function DemoPage() {
       <main className="mx-auto w-full max-w-7xl px-6 pb-12 pt-5">
         <div className="flex flex-wrap items-end justify-between gap-5 border-b border-border pb-7">
           <div>
-            <p className="mb-2 text-sm font-medium text-accent">БИЗНЕСИЙН ДЕМО</p>
-            <h1 className="font-display text-3xl font-semibold">{businessName}</h1>
+            <p className="mb-2 text-sm font-medium text-accent">ЦАГ БҮРТГЭЛ</p>
+            <h1 className="font-display text-3xl font-semibold">Ажилтны ирц</h1>
             <p className="mt-2 text-sm text-muted-foreground tabular-nums">
               {now.toLocaleDateString('mn-MN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })} · {now.toLocaleTimeString('mn-MN')}
             </p>
@@ -324,21 +305,6 @@ export default function DemoPage() {
             </Button>
           </div>
         </div>
-
-        <section id="business" className="scroll-mt-6 border-b border-border py-5">
-          <form onSubmit={saveBusiness} className="flex flex-wrap items-end gap-3">
-            <label className="min-w-64 flex-1 text-sm">
-              Байгууллагын нэр
-              <Input
-                className="mt-1.5"
-                value={businessDraft}
-                onChange={(event) => setBusinessDraft(event.target.value)}
-                required
-              />
-            </label>
-            <Button type="submit"><Building2 aria-hidden="true" /> Бизнесийг тохируулах</Button>
-          </form>
-        </section>
 
         <section className="grid gap-4 py-6 sm:grid-cols-3">
           <div className="border-l-2 border-primary pl-4"><p className="text-sm text-muted-foreground">Нийт ажилтан</p><p className="mt-1 font-display text-2xl">{employees.length}</p></div>

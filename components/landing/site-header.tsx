@@ -10,11 +10,8 @@ export function SiteHeader() {
         <Link href="#features" className="hidden px-3 text-sm text-muted-foreground transition-colors hover:text-foreground md:block">
           Боломжууд
         </Link>
-        <Button variant="outline" render={<Link href="/demo" />} nativeButton={false}>
+        <Button render={<Link href="/demo" />} nativeButton={false}>
           Демо үзэх
-        </Button>
-        <Button render={<Link href="/demo#business" />} nativeButton={false}>
-          Бизнесээ тохируулах
         </Button>
       </nav>
     </header>
