@@ -68,7 +68,7 @@ export default function DemoPage() {
   const [position, setPosition] = useState('')
   const [businessName, setBusinessName] = useState('Миний байгууллага')
   const [businessDraft, setBusinessDraft] = useState('Миний байгууллага')
-  const [now, setNow] = useState(new Date())
+  const [now, setNow] = useState(new Date(0))
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
 
