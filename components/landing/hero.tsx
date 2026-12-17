@@ -10,7 +10,7 @@ export function Hero() {
       <div className="relative z-10 flex flex-col items-start gap-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
         <span className="flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">
           <ShieldCheck className="size-3.5 text-accent" aria-hidden="true" />
-          Бизнесийн сервер дээр ажиллах систем
+          Бизнесийн бүтэн агуулгатай демо
         </span>
         <h1 className="font-display text-4xl font-semibold leading-tight tracking-tight text-balance md:text-6xl">
           Багаа нэг дороос <span className="text-primary">бүртгэж</span>, удирд.
@@ -19,12 +19,12 @@ export function Hero() {
           Өөрийн байгууллагын ажилтнуудыг бүртгээд, зургийн болон байршлын баталгаатай ирцийн системийг хэрэглээрэй.
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Button size="lg" className="h-11 px-5" render={<Link href="/sign-up" />} nativeButton={false}>
-            Бизнесээ эхлүүлэх
+          <Button size="lg" className="h-11 px-5" render={<Link href="/demo" />} nativeButton={false}>
+            Бизнесийн демо эхлүүлэх
             <ArrowRight className="size-4" aria-hidden="true" />
           </Button>
-          <Button size="lg" className="h-11 px-5" variant="outline" render={<Link href="/sign-in" />} nativeButton={false}>
-            Нэвтрэх
+          <Button size="lg" className="h-11 px-5" variant="outline" render={<Link href="/demo" />} nativeButton={false}>
+            Ажилтнуудыг нэмэх
           </Button>
         </div>
       </div>
