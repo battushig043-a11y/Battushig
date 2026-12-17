@@ -23,8 +23,8 @@ export function Hero() {
             Бизнесийн демо эхлүүлэх
             <ArrowRight className="size-4" aria-hidden="true" />
           </Button>
-          <Button size="lg" className="h-11 px-5" variant="outline" render={<Link href="/demo" />} nativeButton={false}>
-            Ажилтнуудыг нэмэх
+          <Button size="lg" className="h-11 px-5" variant="outline" render={<Link href="/demo#business" />} nativeButton={false}>
+            Бизнесээ тохируулах
           </Button>
         </div>
       </div>

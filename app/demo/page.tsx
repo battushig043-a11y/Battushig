@@ -325,7 +325,7 @@ export default function DemoPage() {
           </div>
         </div>
 
-        <section className="border-b border-border py-5">
+        <section id="business" className="scroll-mt-6 border-b border-border py-5">
           <form onSubmit={saveBusiness} className="flex flex-wrap items-end gap-3">
             <label className="min-w-64 flex-1 text-sm">
               Байгууллагын нэр

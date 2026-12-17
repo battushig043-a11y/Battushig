@@ -13,8 +13,8 @@ export function SiteHeader() {
         <Button variant="outline" render={<Link href="/demo" />} nativeButton={false}>
           Демо үзэх
         </Button>
-        <Button render={<Link href="/demo" />} nativeButton={false}>
-          Бизнесийн демо
+        <Button render={<Link href="/demo#business" />} nativeButton={false}>
+          Бизнесээ тохируулах
         </Button>
       </nav>
     </header>
