@@ -19,7 +19,7 @@ video{transform:scaleX(-1)}
 .hud b{display:block;font-size:26px;letter-spacing:.5px}
 .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mut)}
 .row{display:flex;gap:10px;margin:14px 0}
-input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:12px;font:inherit}
+input,select{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:12px;font:inherit}
 button{font:inherit;border:0;border-radius:10px;padding:13px 16px;cursor:pointer;color:#fff;background:var(--ac)}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -60,7 +60,10 @@ th{color:var(--mut);font-weight:500;border-top:0}
     <div class="hud"><b id="now">--:--:--</b><span id="today"></span><br><span id="loc">Байршил хайж байна…</span></div>
   </div>
 
-  <div class="row"><input id="name" placeholder="Таны нэр" autocomplete="name" maxlength="40"></div>
+  <div class="row"><input id="business" placeholder="Байгууллагын нэр" maxlength="60"></div>
+  <div class="row"><input id="name" list="employees" placeholder="Ажилтны нэр" autocomplete="name" maxlength="40"></div>
+  <datalist id="employees"></datalist>
+  <div class="tools"><input id="newEmployee" placeholder="Шинэ ажилтан нэмэх" maxlength="40"><button id="addEmployee" type="button">Ажилтан нэмэх</button></div>
   <button id="go" disabled>Камер хүлээж байна</button>
   <p class="status" id="status" role="status"></p>
 
@@ -79,7 +82,11 @@ th{color:var(--mut);font-weight:500;border-top:0}
 
 <script>
 const $ = s => document.querySelector(s);
-const KEY = 'clockins.v1', NAMEKEY = 'clockins.name';
+const BASEKEY = 'clockins.v1', EMPLOYEESKEY = 'clockins.employees', BUSINESSKEY = 'clockins.business';
+const businessName = () => ($('#business').value.trim() || 'Миний байгууллага').toLowerCase();
+const KEY = () => `${BASEKEY}.${businessName()}`;
+const NAMEKEY = () => `${BUSINESSKEY}.${businessName()}`;
+const EMPKEY = () => `${EMPLOYEESKEY}.${businessName()}`;
 let pos = null, camOk = false, clearArmed = false;
 
 const pad = n => String(n).padStart(2, '0');
@@ -87,8 +94,13 @@ const fmtDate = d => `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate(
 const fmtTime = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return []; } }
-function save(a){ try { localStorage.setItem(KEY, JSON.stringify(a)); return true; } catch(e){ return false; } }
+function load(){ try { return JSON.parse(localStorage.getItem(KEY())) || []; } catch(e){ return []; } }
+function save(a){ try { localStorage.setItem(KEY(), JSON.stringify(a)); return true; } catch(e){ return false; } }
+function loadEmployees(){ try { return JSON.parse(localStorage.getItem(EMPKEY())) || []; } catch(e){ return []; } }
+function saveEmployees(a){ try { localStorage.setItem(EMPKEY(), JSON.stringify(a)); return true; } catch(e){ return false; } }
+function renderEmployees(){
+  $('#employees').innerHTML = loadEmployees().map(name => `<option value="${esc(name)}"></option>`).join('');
+}
 
 // live clock
 function tick(){ const d = new Date(); $('#now').textContent = fmtTime(d); $('#today').textContent = fmtDate(d); }
@@ -166,7 +178,7 @@ function capture(){
 $('#go').addEventListener('click', () => {
   if(!pos) return;
   const rec = capture();
-  try { localStorage.setItem(NAMEKEY, rec.name); } catch(e){}
+  try { localStorage.setItem(NAMEKEY(), rec.name); } catch(e){}
   let all = [rec, ...load()].slice(0, 60);
   const st = $('#status'); st.dataset.keep = '1';
   if(save(all)){ st.className = 'status'; st.textContent = `${rec.type === 'in' ? 'Ирсэн' : 'Явсан'} цаг бүртгэгдлээ: ${fmtTime(new Date(rec.ts))}`; }
@@ -239,8 +251,26 @@ $('#clear').addEventListener('click', e => {
 });
 
 $('#name').addEventListener('input', refresh);
-try { $('#name').value = localStorage.getItem(NAMEKEY) || ''; } catch(e){}
-render(); startCam(); startGeo(); refresh();
+try {
+  $('#business').value = localStorage.getItem(BUSINESSKEY) || 'Миний байгууллага';
+  $('#name').value = localStorage.getItem(NAMEKEY()) || '';
+} catch(e){}
+$('#business').addEventListener('input', () => {
+  try { localStorage.setItem(BUSINESSKEY, $('#business').value.trim()); } catch(e){}
+  try { $('#name').value = localStorage.getItem(NAMEKEY()) || ''; } catch(e){}
+  renderEmployees(); render(); refresh();
+});
+$('#addEmployee').addEventListener('click', () => {
+  const name = $('#newEmployee').value.trim();
+  if(!name) return;
+  const employees = loadEmployees();
+  if(!employees.some(item => item.toLowerCase() === name.toLowerCase())){
+    saveEmployees([name, ...employees]);
+  }
+  $('#newEmployee').value = '';
+  renderEmployees();
+});
+renderEmployees(); render(); startCam(); startGeo(); refresh();
 </script>
 </body>
 </html>
